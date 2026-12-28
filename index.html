@@ -1,0 +1,161 @@
+<!doctype html>
+<html lang="fa" dir="rtl">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>سنگ کاغذ اراک</title>
+  <style>
+    :root {
+      --gold: #D69D4C;
+      --orange: #F3A01F;
+      --cream: #FFD696;
+      --gray: #454545;
+      --black: #02020E;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0; min-height: 100vh; color: var(--cream);
+      font-family: Tahoma, Arial, sans-serif;
+      background: radial-gradient(ellipse at top, #292018 0%, var(--black) 58%);
+      display: grid; place-items: center; padding: 22px;
+    }
+    .game {
+      width: min(100%, 850px); background: rgba(15, 13, 13, .94);
+      border: 1px solid rgba(214,157,76,.45); border-radius: 25px;
+      padding: clamp(18px, 4vw, 34px); text-align: center;
+      box-shadow: 0 22px 80px #0009, 0 0 35px #f3a01f12;
+    }
+    h1 { margin: 0; color: var(--orange); font-size: clamp(28px, 6vw, 48px); }
+    .subtitle { margin: 9px 0 22px; color: var(--cream); opacity: .8; }
+    .arena {
+      min-height: 330px; display: grid; place-items: center; position: relative;
+      overflow: hidden; border-radius: 20px; padding: 16px;
+      background: linear-gradient(145deg, #454545, #252323 60%, #17130f);
+      border: 1px solid #ffffff17;
+    }
+    .arena img {
+      display: block; max-width: 100%; width: min(100%, 410px);
+      height: 310px; object-fit: contain; filter: drop-shadow(0 12px 12px #0008);
+    }
+    .arena img.simple {
+      width: 220px; height: 260px; object-fit: cover; object-position: center 28%;
+      border: 4px solid var(--gold); border-radius: 18px;
+    }
+    .status { font-size: 19px; font-weight: bold; margin: 16px 0 8px; min-height: 28px; }
+    .hint { color: #d7c5a9; font-size: 13px; margin-bottom: 20px; }
+    .choices { display: grid; grid-template-columns: repeat(3, 1fr); gap: 12px; }
+    button {
+      border: 0; border-radius: 15px; padding: 16px 10px; cursor: pointer;
+      background: var(--orange); color: #17110a; font: bold 17px Tahoma, sans-serif;
+      transition: transform .15s, filter .15s; box-shadow: 0 5px 0 #9c5e0d;
+    }
+    button:hover { transform: translateY(-2px); filter: brightness(1.08); }
+    button:active { transform: translateY(3px); box-shadow: 0 2px 0 #9c5e0d; }
+    button:disabled { opacity: .6; cursor: wait; }
+    .emoji { display: block; font-size: 34px; margin-bottom: 7px; }
+    .score {
+      margin-top: 20px; padding: 13px; border-radius: 14px;
+      background: #252323; color: var(--cream); border: 1px solid #ffffff12;
+    }
+    .score strong { color: var(--orange); }
+    .reset {
+      margin-top: 14px; padding: 10px 20px; font-size: 14px;
+      background: transparent; color: var(--cream); border: 1px solid var(--gold);
+      box-shadow: none;
+    }
+    @media (max-width: 520px) {
+      .arena { min-height: 270px; }
+      .arena img { height: 250px; }
+      .arena img.simple { height: 225px; width: 185px; }
+      .choices { gap: 8px; }
+      button { font-size: 14px; padding: 13px 5px; }
+      .emoji { font-size: 28px; }
+    }
+  </style>
+</head>
+<body>
+  <main class="game">
+    <h1>سنگ کاغذ اراک</h1>
+    <p class="subtitle">اینجا اراک همیشه برنده‌ست! 🏆</p>
+
+    <section class="arena" aria-live="polite">
+      <img id="javad" class="simple" src="assets/javad.png" alt="تصویر جواد، حریف اراکی">
+    </section>
+    <div class="status" id="status">جواد منتظر انتخاب توئه...</div>
+    <div class="hint" id="hint">یکی رو انتخاب کن؛ البته نتیجه رو که می‌دونی! 😏</div>
+
+    <div class="choices">
+      <button data-choice="سنگ"><span class="emoji">✊</span>سنگ</button>
+      <button data-choice="کاغذ"><span class="emoji">✋</span>کاغذ</button>
+      <button data-choice="قیچی"><span class="emoji">✌️</span>قیچی</button>
+    </div>
+
+    <div class="score">
+      برد تو: <strong id="playerScore">۰</strong>
+      &nbsp; | &nbsp;
+      برد جواد: <strong id="javadScore">۰</strong>
+    </div>
+    <button class="reset" id="reset">شروع دوباره</button>
+  </main>
+
+  <script>
+    const opponentImages = [
+      { src: "assets/javad-brick.png", name: "آجر 🧱" },
+      { src: "assets/javad-click150.png", name: "هوندا کلیک ۱۵۰ 🏍️" },
+      { src: "assets/javad-iphone16.png", name: "آیفون ۱۶ 📱" }
+    ];
+
+    const javad = document.getElementById("javad");
+    const statusText = document.getElementById("status");
+    const hint = document.getElementById("hint");
+    const playerScoreText = document.getElementById("playerScore");
+    const javadScoreText = document.getElementById("javadScore");
+    const buttons = [...document.querySelectorAll("[data-choice]")];
+    let playerScore = 0;
+    let javadScore = 0;
+    let busy = false;
+
+    const faNumber = n => new Intl.NumberFormat("fa-IR").format(n);
+
+    buttons.forEach(button => {
+      button.addEventListener("click", () => {
+        if (busy) return;
+        busy = true;
+        buttons.forEach(b => b.disabled = true);
+
+        const choice = button.dataset.choice;
+        // اول عکس ساده جواد نمایش داده می‌شود؛ بعد وسیله‌ی رندوم ظاهر می‌شود.
+        javad.src = "assets/javad.png";
+        javad.className = "simple";
+        statusText.textContent = `تو ${choice} رو انتخاب کردی...`;
+        hint.textContent = "جواد داره به یه انتخاب کاملاً معمولی فکر می‌کنه!";
+
+        setTimeout(() => {
+          const item = opponentImages[Math.floor(Math.random() * opponentImages.length)];
+          javad.src = item.src;
+          javad.className = "";
+          javad.alt = `جواد با ${item.name}`;
+          javadScore++;
+          javadScoreText.textContent = faNumber(javadScore);
+          statusText.textContent = `جواد آورد: ${item.name}`;
+          hint.textContent = "بازم جواد برد! اراک باخت نداره 😂";
+          busy = false;
+          buttons.forEach(b => b.disabled = false);
+        }, 1100);
+      });
+    });
+
+    document.getElementById("reset").addEventListener("click", () => {
+      playerScore = 0;
+      javadScore = 0;
+      playerScoreText.textContent = "۰";
+      javadScoreText.textContent = "۰";
+      javad.src = "assets/javad.png";
+      javad.className = "simple";
+      javad.alt = "تصویر جواد، حریف اراکی";
+      statusText.textContent = "جواد منتظر انتخاب توئه...";
+      hint.textContent = "یکی رو انتخاب کن؛ البته نتیجه رو که می‌دونی! 😏";
+    });
+  </script>
+</body>
+</html>
